@@ -18,6 +18,11 @@
 #undef MAX
 #endif
 
+#ifdef CUSTOM_VTOL_DISABLE_BROWNOUT
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
+#endif
+
 
 #define __NOP() _NOP()
 
@@ -54,7 +59,11 @@ typedef enum
 
 // setup(), loop() streamlining between Arduino/STM code
 static uint8_t restart_controller = 0;
-void setup() {}
+void setup() {
+#ifdef CUSTOM_VTOL_DISABLE_BROWNOUT
+    WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
+#endif
+}
 void main_loop(void);
 void loop() {
 #ifdef CONFIG_IDF_TARGET_ESP32C3 // ESP32C3 needs this to get around 5 ms delay every 2 s

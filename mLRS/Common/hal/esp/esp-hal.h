@@ -159,3 +159,14 @@
 #include "tx-hal-flysky-int-pa01-2400-esp32s3.h"
 #endif
 
+
+//-- Custom / DIY targets
+
+#ifdef TX_CUSTOM_VTOL_ESP32
+#include "tx-hal-custom-vtol.h"
+#endif
+
+#ifdef RX_CUSTOM_VTOL_ESP32
+#include "rx-hal-custom-vtol.h"
+#endif
+

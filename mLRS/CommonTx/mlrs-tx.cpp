@@ -8,8 +8,8 @@
 //*******************************************************
 
 
-#define DBG_MAIN(x)
-#define DBG_MAIN_SLIM(x)
+#define DBG_MAIN(x)       x
+#define DBG_MAIN_SLIM(x)  x
 #define DEBUG_ENABLED
 #define FAIL_ENABLED
 
@@ -778,6 +778,17 @@ RESTARTCONTROLLER
     tick_1hz = 0;
     tick_1hz_commensurate = 0;
     resetSysTask(); // helps in avoiding too short first loop
+
+    // Drain any chip IRQ latched during StartUp's window (between Configure's
+    // ClearIrqStatus and sx_dio_enable_exti_isr). Otherwise a peer already
+    // transmitting at our boot can fire RX_DONE while link_state is still IDLE.
+    IF_SX(sx.GetAndClearIrqStatus(SX_IRQ_ALL));
+    IF_SX2(sx2.GetAndClearIrqStatus(SX2_IRQ_ALL));
+    irq_status = irq2_status = 0;
+
+#ifdef DEVICE_HAS_TFT_STATUS_DISPLAY
+    tft_status_init();
+#endif
 INITCONTROLLER_END
 
     //-- SysTask handling
@@ -815,6 +826,18 @@ INITCONTROLLER_END
 
             bind.Tick_ms();
             disp.Tick_ms(); // can take long
+#ifdef DEVICE_HAS_TFT_STATUS_DISPLAY
+            {
+                char tft_mode_buf[8];
+                mode_str_to_strbuf(tft_mode_buf, Setup.Common[Config.ConfigId].Mode, sizeof(tft_mode_buf));
+                tft_status_update(connected(),
+                                  stats.GetLastRssi(),
+                                  stats.GetReceivedLQ_rc(),
+                                  stats.GetLastSnr(),
+                                  tft_mode_buf,
+                                  rfpower_list[Setup.Tx[Config.ConfigId].Power].mW);
+            }
+#endif
             fan.SetPower(SX_OR_SX2(sx.RfPower_dbm(),sx2.RfPower_dbm()));
             fan.Tick_ms();
             esp.Tick_ms();

@@ -105,7 +105,11 @@ class Sx126xDriverCommon : public Sx126xDriverBase
     void Init(void)
     {
         gconfig = nullptr;
+#ifdef SX_TCXO_VOLTAGE
+        osc_configuration = SX_TCXO_VOLTAGE;
+#else
         osc_configuration = SX12xx_OSCILLATOR_CONFIG_TCXO_1P8_V;
+#endif
         lora_configuration = nullptr;
         gfsk_configuration = nullptr;
     }
@@ -116,6 +120,15 @@ class Sx126xDriverCommon : public Sx126xDriverBase
     {
         uint16_t firmwareRev = GetFirmwareRev();
         return ((firmwareRev != 0) && (firmwareRev != 65535));
+    }
+
+    // Implemented here (not in Sx126xDriverBase in the submodule) so the
+    // sx12xx-lib submodule can stay at upstream. Only called from Configure()
+    // in the TCXO branch (datasheet 13.1.12: full calibration required after
+    // switching to TCXO clock source). Crystal-mode builds never invoke it.
+    void Calibrate(uint8_t CalibParam)
+    {
+        WriteCommand(SX126X_CMD_CALIBRATE, CalibParam);
     }
 
     void SetLoraConfiguration(const tSxLoraConfiguration* const config)
@@ -214,7 +227,16 @@ class Sx126xDriverCommon : public Sx126xDriverBase
 
         // set DIO3 as TCXO control
         if (osc_configuration != SX12xx_OSCILLATOR_CONFIG_CRYSTAL) {
-            SetDio3AsTcxoControl(osc_configuration, 250); // set output to 1.6V-3.3V, ask specification of TCXO to maker board
+#ifdef SX_TCXO_STARTUP_TIMEOUT
+            SetDio3AsTcxoControl(osc_configuration, SX_TCXO_STARTUP_TIMEOUT);
+#else
+            SetDio3AsTcxoControl(osc_configuration, 250); // ~3.9 ms; raise via SX_TCXO_STARTUP_TIMEOUT if TCXO needs more startup time
+#endif
+            // After switching to TCXO clock source, all calibration data is invalid.
+            // Datasheet 13.1.12: must run full calibration; BUSY asserted for ~3.5ms.
+            Calibrate(SX126X_CALIBRATE_ALL);
+            WaitOnBusy();
+            ClearDeviceError(); // calibration may set bits; clear them so we start fresh
         }
 
         // Image calibration per datasheet 9.2.1
@@ -233,7 +255,10 @@ class Sx126xDriverCommon : public Sx126xDriverBase
         // set DIO2 as RF control switching
         // check the RF module if antenna switching is internally connected to DIO2
         // E22-900M rf switching controlled by IO pin of MCU
-        // SetDio2AsRfSwitchControl(SX126X_DIO2_AS_RF_SWITCH);
+        // E220-400M30S uses internal DIO2 switching - set SX_USE_DIO2_AS_RF_SWITCH
+#ifdef SX_USE_DIO2_AS_RF_SWITCH
+        SetDio2AsRfSwitchControl(SX126X_DIO2_AS_RF_SWITCH);
+#endif
 
         SetAutoFs(true); // SetRxTxFallbackMode to FS
 

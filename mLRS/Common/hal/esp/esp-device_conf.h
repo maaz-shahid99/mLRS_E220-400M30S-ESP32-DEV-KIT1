@@ -291,3 +291,20 @@
   #define DEVICE_HAS_SX128x
   #define FREQUENCY_BAND_2P4_GHZ
 #endif
+
+
+//-- Custom / DIY targets
+
+#ifdef TX_CUSTOM_VTOL_ESP32
+  #define DEVICE_NAME "Custom VTOL 433"
+  #define DEVICE_IS_TRANSMITTER
+  #define DEVICE_HAS_SX126x
+  #define FREQUENCY_BAND_433_MHZ
+#endif
+
+#ifdef RX_CUSTOM_VTOL_ESP32
+  #define DEVICE_NAME "Custom VTOL 433"
+  #define DEVICE_IS_RECEIVER
+  #define DEVICE_HAS_SX126x
+  #define FREQUENCY_BAND_433_MHZ
+#endif
